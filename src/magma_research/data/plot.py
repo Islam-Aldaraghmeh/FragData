@@ -2,9 +2,8 @@
 from __future__ import annotations
 
 import matplotlib.pyplot as plt
+from rdkit import Chem
 from rdkit.Chem import Draw
-
-from ..fragments.drawing import plot_smiles
 
 
 def plot_spectrum(spectrum, ax=None):
@@ -23,7 +22,7 @@ def plot_spectrum(spectrum, ax=None):
 
 def plot_molecule(spectrum):
     """The molecule's structure."""
-    return plot_smiles(spectrum.smiles, legend=spectrum.name or "")
+    return Draw.MolToImage(Chem.MolFromSmiles(spectrum.smiles), size=(400, 300), legend=spectrum.name or "")
 
 
 def plot_candidates(peak, per_row=4):

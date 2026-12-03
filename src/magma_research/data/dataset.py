@@ -7,11 +7,9 @@ from pathlib import Path
 
 import numpy as np
 
-from ..fragments import msnlib
-from ..fragments.candidates import find_ms3_children
-from ..paths import MSNLIB_PATH
 from .spectrum import Spectrum
 
+MSNLIB_PATH = Path(__file__).resolve().parents[3] / "data" / "msnlib" / "20241003_enamdisc_pos_msn.json"
 SPLIT_PATH = Path(__file__).with_name("split.json")   # {"train" | "val" | "test": [molecule id, ...]}
 
 LEVELS = (2, 3)  # shortcut: MS4+ scans are not loaded, add them here when an experiment needs them
@@ -80,22 +78,38 @@ class Dataset:
         return list(records.values())
 
     @staticmethod
-    def _link(spectra: list) -> None:
+    def _link(spectra: list, tolerance: float = 0.01) -> None:
         """Set ``Peak.children`` and ``Spectrum.parent_peak``: each MS3 scan to the MS2 peak it isolated.
 
-        Scans are linked within one MSnLib feature and one structure, by
-        ``fragments.msnlib.parse_spectrum_forest`` and ``fragments.candidates.find_ms3_children``.
+        A scan's parent is a scan of the same feature and structure one level up, recorded earlier,
+        that went through the same isolations at the same energies (m/z within ``tolerance``) and has
+        a peak within ``tolerance`` of the m/z this scan isolated. If several qualify, the one that
+        matches closest wins; the scan is attached to that parent's nearest peak.
         """
         groups = defaultdict(list)
         for spectrum in spectra:
             groups[(spectrum.record["feature_id"], spectrum.smiles)].append(spectrum)
         for group in groups.values():
-            by_usi = {s.usi: s for s in group}
-            forest = msnlib.parse_spectrum_forest([msnlib.Spectrum.from_record(dict(s.record)) for s in group])
-            for ms2 in (s for s in group if s.ms_level == 2):
-                for peak_index, scans in find_ms3_children(forest.nodes[ms2.usi], forest=forest).items():
-                    peak = ms2.peaks[peak_index]
-                    for scan in scans:
-                        child = by_usi[scan.metadata["usi"][0]]
-                        peak.children.append(child)
-                        child.parent_peak = peak
+            for child in group:
+                if child.ms_level == 2:
+                    continue
+                child_mzs, child_energies = child.isolations
+                isolated = child_mzs[-1]
+                best = None   # (how far off, parent)
+                for parent in group:
+                    if parent.ms_level != child.ms_level - 1 or parent.record["scan_number"] >= child.record["scan_number"]:
+                        continue
+                    parent_mzs, parent_energies = parent.isolations
+                    if (len(parent_mzs) != len(child_mzs) - 1 or parent_energies != child_energies[:-1]
+                            or not np.allclose(parent_mzs, child_mzs[:-1], atol=tolerance, rtol=0)):
+                        continue
+                    peak_error = np.min(np.abs(parent.mz - isolated)) if len(parent.mz) else np.inf
+                    if peak_error <= tolerance:
+                        off = peak_error + np.abs(parent_mzs - child_mzs[:-1]).sum()
+                        if best is None or off < best[0]:
+                            best = (off, parent)
+                if best is not None:
+                    parent = best[1]
+                    peak = parent.peaks[int(np.argmin(np.abs(parent.mz - isolated)))]
+                    peak.children.append(child)
+                    child.parent_peak = peak

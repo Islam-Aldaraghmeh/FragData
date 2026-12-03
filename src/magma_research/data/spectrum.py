@@ -6,7 +6,6 @@ from functools import cached_property
 import numpy as np
 from rdkit import Chem
 
-from ..fragments import msnlib
 from ..fragments.candidates import get_candidate_bags
 from ..fragments.magma import FragmentEngine
 from .candidate import Candidate, formula_text
@@ -32,6 +31,7 @@ class Spectrum:
         # m/z of the isolated ion; an MS3 record's own precursor_mz is the molecule's, the fragment is the last isolation
         self.precursor_mz = float(record["msn_precursor_mzs"][-1] if self.ms_level > 2 else record["precursor_mz"])
         self.adduct = record.get("adduct")                     # e.g. "[M+H]+"
+        self.charge = int(record["charge"])
         peaks = np.asarray(record["peaks"], dtype=float).reshape(-1, 2)
         self.mz = peaks[:, 0]                                  # peak m/z values, ascending as stored
         self.intensity = peaks[:, 1]                           # peak intensities, same order
@@ -51,6 +51,14 @@ class Spectrum:
         """[Spectrum]: every scan that isolated one of this spectrum's peaks."""
         return [child for peak in self.peaks for child in peak.children]
 
+    @property
+    def isolations(self) -> tuple:
+        """(m/z values, collision energies) of every isolation from the molecule down to this scan.
+        MS2: one step; MS3: two (the molecule, then the fragment)."""
+        if self.ms_level == 2:
+            return np.array([self.record["precursor_mz"]]), (self.record["collision_energy"],)
+        return np.asarray(self.record["msn_precursor_mzs"]), tuple(self.record["msn_collision_energies"])
+
     @cached_property
     def magma_smiles(self) -> str:
         """The molecule as MAGMa rewrites it (canonical tautomer); Candidate.atoms index its atoms."""
@@ -69,10 +77,10 @@ class Spectrum:
         """
         if self.ms_level != 2:
             raise ValueError("Candidates are computed for MS2 spectra only")
+        if self.charge != 1:
+            raise ValueError("Candidates are computed for singly charged precursors only")
         if self._candidates is None:
-            # the fragments layer works on its own Spectrum type, built from the same record
-            bags = get_candidate_bags(msnlib.Spectrum.from_record(self.record), spectra=[],
-                                      peak_assignment="nearest", include_ms3=False)
+            bags = get_candidate_bags(self.smiles, self.precursor_mz, self.mz, self.adduct, peak_assignment="nearest")
             self._candidates = [[Candidate(formula=formula_text(c.formula), charge=c.charge,
                                            theoretical_mz=c.theoretical_mz, atoms=c.atoms,
                                            all_atoms=list(dict.fromkeys(origin.atoms for origin in c.origins)),

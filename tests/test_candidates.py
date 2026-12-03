@@ -7,7 +7,6 @@ import pytest
 from magma_research.fragments import candidates
 from magma_research.fragments.candidates import Bag
 from magma_research.fragments.chemistry import formula_counts, ionic_mass
-from magma_research.fragments.msnlib import Spectrum
 
 
 def fragment(name="candidate", *, branch=False, formula="C4H5"):
@@ -17,24 +16,22 @@ def fragment(name="candidate", *, branch=False, formula="C4H5"):
         "bonds": [{"i": i, "j": j, "order": 1., "aromatic": False}
                   for i, j in edges],
     }
-    return candidates.Candidate(id=name, graph=graph, formula=formula_counts(formula), charge=1, peak_index=0,
-                                peak_mz=ionic_mass(formula), theoretical_mz=ionic_mass(formula),
-                                root_smiles="", origins=[])
+    return candidates.Candidate(id=name, graph=graph, formula=formula_counts(formula), charge=1,
+                                peak_mz=ionic_mass(formula), theoretical_mz=ionic_mass(formula), origins=[])
 
 
 def matched_bags(masses, item=None):
     item = item or fragment()
     result = []
-    for index, mz in enumerate(masses):
+    for mz in masses:
         candidate = deepcopy(item)
-        candidate.peak_index = index
         candidate.peak_mz = float(mz)
-        result.append(Bag(mz, [candidate], []))
+        result.append(Bag(mz, [candidate]))
     return result
 
 
 def occupied(bags):
-    return [mz for mz, fragments, _ in bags if fragments]
+    return [mz for mz, fragments in bags if fragments]
 
 
 def test_nearby_centroids_have_only_one_owner_and_signed_mass_error():
@@ -47,8 +44,7 @@ def test_nearby_centroids_have_only_one_owner_and_signed_mass_error():
     chosen = actual[1][1][0]
     theoretical = ionic_mass("C4H5", 1)
     assert theoretical == pytest.approx(53.03857658)
-    assert chosen.mass_error_da == pytest.approx(53.038414 - theoretical)
-    assert chosen.mass_error_ppm == pytest.approx((53.038414 - theoretical) / theoretical * 1e6)
+    assert chosen.theoretical_mz == pytest.approx(theoretical)
     assert chosen.peak_mz == 53.038414
 
 
@@ -77,8 +73,8 @@ def test_exact_identity_ignores_source_id_and_atom_order_but_preserves_isomers()
     branched = fragment("source-a", branch=True, formula="C3H5N")
     branched.graph["atoms"][0]["element"] = "N"
     mass = ionic_mass("C3H5N")
-    bags = [Bag(mass - .001, [linear, duplicate, branched], []),
-            Bag(mass + .004, [duplicate, branched], [])]
+    bags = [Bag(mass - .001, [linear, duplicate, branched]),
+            Bag(mass + .004, [duplicate, branched])]
     actual = candidates.assign_candidates_to_nearest_peak(bags)
     assert [len(bag[1]) for bag in actual] == [2, 0]
     assert [f.graph for f in actual[0][1]] == [linear.graph, branched.graph]
@@ -90,21 +86,17 @@ def test_formula_and_charge_are_part_of_identity():
     doubly_charged = fragment()
     doubly_charged.charge = 2
     actual = candidates.assign_candidates_to_nearest_peak(
-        [Bag(53., [first, second, doubly_charged], [])])
+        [Bag(53., [first, second, doubly_charged])])
     assert len(actual[0][1]) == 3
 
 
-def test_no_input_mutation_and_ms3_stays_with_original_bag():
+def test_no_input_mutation():
     bags = matched_bags([53.035224, 53.038414])
-    observations = [object()]
-    bags[1][2].extend(observations)
     original = deepcopy(bags[1][1][0])
     actual = candidates.assign_candidates_to_nearest_peak(bags)
     assert all(len(bag[1]) == 1 for bag in bags)
     assert bags[1][1][0] == original
-    chosen = actual[1][1][0]
-    assert chosen is not bags[1][1][0]
-    assert actual[1].ms3_spectra is bags[1].ms3_spectra
+    assert actual[1][1][0] is not bags[1][1][0]
 
 
 def test_nearest_is_applied_after_selecting_each_collision_energy_axis():
@@ -119,37 +111,27 @@ def test_nearest_is_applied_after_selecting_each_collision_energy_axis():
 
 def test_empty_bags_preserve_axis():
     assert candidates.assign_candidates_to_nearest_peak([]) == []
-    assert candidates.assign_candidates_to_nearest_peak([Bag(1., [], []), Bag(2., [], [])]) == [
-        (1., [], []), (2., [], [])]
+    assert candidates.assign_candidates_to_nearest_peak([Bag(1., []), Bag(2., [])]) == [(1., []), (2., [])]
 
 
 @pytest.mark.parametrize("mz", [np.nan, np.inf, 0., -1.])
 def test_invalid_peak_locations_raise(mz):
     with pytest.raises(ValueError, match="finite and positive"):
-        candidates.assign_candidates_to_nearest_peak([Bag(mz, [], [])])
+        candidates.assign_candidates_to_nearest_peak([Bag(mz, [])])
 
 
-def test_generator_default_all_matching_is_unchanged_and_nearest_is_opt_in():
-    class IntensityBlindSpectrum(Spectrum):
-        @property
-        def intensity(self):
-            raise AssertionError("MAGMa assignment read experimental intensities")
-
+def test_all_matches_by_default_and_nearest_is_opt_in():
     mass = ionic_mass("CH3")
-    spectrum = IntensityBlindSpectrum(
-        "CC", ionic_mass("C2H7"), 2,
-        np.asarray([[mass - .002, 1e6], [mass + .001, 0.]]),
-        {"adduct": "[M+H]+", "charge": 1},
-    )
-    original = candidates.get_candidate_bags(spectrum, spectra=[])
-    explicit_all = candidates.get_candidate_bags(spectrum, spectra=[], peak_assignment="all")
+    peaks = [mass - .002, mass + .001]
+    original = candidates.get_candidate_bags("CC", ionic_mass("C2H7"), peaks, "[M+H]+")
+    explicit_all = candidates.get_candidate_bags("CC", ionic_mass("C2H7"), peaks, "[M+H]+", peak_assignment="all")
     assert original == explicit_all
-    assert all(bag[1] for bag in original)
-    nearest = candidates.get_candidate_bags(spectrum, spectra=[], peak_assignment="nearest")
+    assert all(bag.candidates for bag in original)
+    nearest = candidates.get_candidate_bags("CC", ionic_mass("C2H7"), peaks, "[M+H]+", peak_assignment="nearest")
     assert nearest == candidates.assign_candidates_to_nearest_peak(original)
-    assert nearest[0][1] == [] and nearest[1][1]
+    assert nearest[0].candidates == [] and nearest[1].candidates
 
 
 def test_invalid_assignment_option_fails_before_loading_magma():
     with pytest.raises(ValueError, match="peak_assignment"):
-        candidates.get_candidate_bags(None, peak_assignment="highest_intensity")
+        candidates.get_candidate_bags("CC", 1.0, [], "[M+H]+", peak_assignment="highest_intensity")

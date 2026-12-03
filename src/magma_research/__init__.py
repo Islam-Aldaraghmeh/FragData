@@ -1,10 +1,7 @@
-"""MAGMa fragment candidates for MSnLib spectra and what can be learned from them.
+"""MSnLib spectra and their MAGMa candidate fragments.
 
-Three layers; each imports only from the ones above it:
+    data        Dataset -> Spectrum -> Peak -> Candidate: what you work with
+    fragments   MAGMa and the chemistry it needs: what data.Spectrum.candidates() calls
 
-    fragments   MSnLib spectra -> MAGMa candidate fragments per peak ("bags")
-    intensity   candidate bags -> predicted peak intensities (features, models, training)
-    ms3         MS3 scans      -> a contribution score per candidate of an MS2 peak
-
-``paths`` holds every data and result location.
+``data`` uses ``fragments``; ``fragments`` knows nothing about spectra or datasets.
 """
