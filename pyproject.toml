@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "magma-research"
+version = "0.1.0"
+description = "MAGMa fragment candidates for MSnLib spectra: intensity prediction and MS3-based candidate scoring"
+readme = "README.md"
+requires-python = ">=3.10"
+# Lower bounds are the versions the results were produced with (exact pins: requirements-lock.txt).
+dependencies = [
+    "numpy>=2.2",
+    "pandas>=2.3",
+    "scipy>=1.15",
+    "torch>=2.6",
+    "rdkit>=2025.3",
+    "lightgbm>=4.7",
+    "matplotlib>=3.10",
+    "tqdm>=4.70",
+    "platformdirs>=4",
+    "ipython>=8",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=9", "ipykernel>=6", "jupyter-client>=8"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

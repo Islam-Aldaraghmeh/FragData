@@ -1,8 +1,11 @@
-msnlib/
-__pycache__/
+# environment and tool caches
 .venv/
+__pycache__/
 .pytest_cache/
+*.egg-info/
 .DS_Store
 .vscode/
-data/
-results/experiment_1_agentic/runs/
+
+# inputs, caches and everything a run writes (see src/magma_research/paths.py)
+/data/
+/results/
