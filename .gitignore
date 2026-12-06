@@ -9,3 +9,4 @@ __pycache__/
 # inputs, caches and everything a run writes (see src/magma_research/paths.py)
 /data/
 /results/
+/external/

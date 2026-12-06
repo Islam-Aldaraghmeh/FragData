@@ -15,6 +15,23 @@ p.children                 # the MS3 scans that isolated this peak; p.children[0
 plot_spectrum(s); plot_molecule(s); plot_candidates(p)
 ```
 
+## The model
+
+```python
+from magma_research.featurized_dataset import FeaturizedDataset
+from magma_research.model import IntensityModel
+
+train = FeaturizedDataset(Dataset("train"))     # MAGMa + 88 features per spectrum, 8 processes (about 20 min)
+train.save("data/featurized/train.pt")          # later: FeaturizedDataset.load("data/featurized/train.pt")
+batch = train.batch([0, 1, 2])                  # validation: val.batch(ids, mean=train.mean, std=train.std)
+model = IntensityModel(88, kind="gnn", atom_dim=23, bond_dim=6)   # the defaults are the trained gnn's sizes
+log_p, scores = model(batch)                    # per peak: log predicted intensity; per candidate: score
+```
+
+`model.py` is the earlier intensity model's architecture, unchanged. The trained weights in
+`results/runs/` load into it: the `gnn` run gives 0.781 validation cosine on `FeaturizedDataset(Dataset("val"))`,
+as before. There is no training loop yet.
+
 ## Layout
 
 ```
@@ -26,6 +43,9 @@ src/magma_research/
         candidate.py          Candidate: one MAGMa hypothesis for a peak
         plot.py               plot_spectrum, plot_molecule, plot_candidates
         split.json            the molecule ids of train / val / test
+    features.py           featurize(spectrum): the 88 candidate features and the molecule graph
+    featurized_dataset.py FeaturizedDataset, collate -> model.Batch
+    model.py              IntensityModel (linear / MLP / GNN scorer), losses
     fragments/            MAGMa and the chemistry it needs (data.Spectrum.candidates() calls it)
         candidates.py         get_candidate_bags(smiles, precursor_mz, mz, adduct)
         chemistry.py          formulas, exact masses, canonical fragment graphs
@@ -54,5 +74,17 @@ uv venv --python 3.10 && uv pip install -e ".[dev]"   # new environment
 .venv/bin/python -m pytest -q
 ```
 
-The intensity model, the MS3 mixing experiments and their notebooks were removed to rebuild from
-this core; they are in commit 901181d.
+The earlier training code, the MS3 mixing experiments and their notebooks were removed to rebuild
+from this core; they are in commit 901181d, and a read-only copy is in `legacy/`
+(`legacy/src/magma_research/intensity/train.py` + `experiments.py` trained the `gnn` run; it imports
+the pre-cull package layout, so it does not run against the current tree).
+
+## GLACIER × MS3 alignment
+
+```sh
+PYTHONPATH=external/ms-pred/src .venv/bin/python scripts/glacier_ms3_alignment.py   # about 10 min, 12 processes
+```
+
+Needs `glacier` (the MassSpecGym-trained GLACIER checkpoint) in the repo root, ms-pred cloned into
+`external/ms-pred`, `pip install pygmtools LinSATNet`, and `data/massspecgym/MassSpecGym.tsv` for the
+leakage check (1 of 952 val molecules is in MassSpecGym train; it is dropped).

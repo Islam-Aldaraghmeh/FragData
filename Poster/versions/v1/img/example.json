@@ -1,0 +1,14 @@
+{
+ "usi": "mzspec:MSV000094528:20240502_pluskal_enamine_5007_M22_id_MSn_positive_20240503132422:279",
+ "smiles": "COc1cc(C)cc(CNC(=O)N2CCOCC2)c1",
+ "name": "Z1501730551",
+ "ce": 30.0,
+ "good": {
+  "mz": 178.086181,
+  "align": 0.9914945553180433
+ },
+ "bad": {
+  "mz": 135.080139,
+  "align": 0.3691217085828107
+ }
+}
