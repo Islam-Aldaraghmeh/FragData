@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Can MS3 Data Tell Us Where a Mass Spectrum Predictor Fails?</title>
+<style>
+/* A0 landscape (1189 x 841 mm) + 3 mm bleed on every side. Content stays >= 13 mm from the page edge (10 mm from trim). */
+@page { size: 1195mm 847mm; margin: 0; }
+html, body { margin: 0; padding: 0; }
+:root { --ink: #15222b; --navy: #1f3d4f; --blue: #257de0; --orange: #f47230; --pale: #e6eef6; --muted: #37515f; }
+body {
+  width: 1195mm; height: 847mm; box-sizing: border-box; padding: 15mm;
+  background: #eef3f1;
+  font-family: "Avenir Next", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  color: var(--ink); font-size: 29pt; line-height: 1.3;
+  display: grid; grid-template-rows: auto 1fr auto auto; gap: 10mm;
+}
+p { margin: 0; }
+ul { margin: 0; padding-left: 12mm; }
+li { margin: 0 0 4mm; }
+b { font-weight: 700; }
+.blue { color: var(--blue); } .orange { color: var(--orange); }
+
+/* title band */
+header { background: #fff; border: 1.6mm solid var(--navy); border-radius: 10mm; padding: 9mm 22mm;
+         display: grid; grid-template-columns: 1fr 175mm; align-items: center; gap: 16mm; }
+header h1 { font-size: 106pt; font-weight: 700; line-height: 1.02; margin: 0 0 6mm; letter-spacing: -0.015em; }
+header .byline { font-size: 30pt; }
+header .byline b { font-weight: 600; }
+header img { width: 100%; display: block; }
+
+/* columns and cards */
+main { display: grid; grid-template-columns: 1fr 1.18fr 1.14fr; gap: 14mm; min-height: 0; }
+.col { display: flex; flex-direction: column; gap: 10mm; min-height: 0; }
+.card { background: #fff; border: 1.6mm solid var(--navy); border-radius: 10mm; overflow: hidden; display: flex; flex-direction: column; }
+.card.grow { flex: 1 1 auto; min-height: 0; }
+.h { background: var(--pale); border-bottom: 1.6mm solid var(--navy); padding: 4mm 14mm; font-size: 36pt; font-weight: 700;
+     display: flex; align-items: baseline; gap: 8mm; }
+.h .n { color: var(--blue); font-weight: 800; }
+.h.hot { background: var(--blue); color: #fff; } .h.hot .n { color: #fff; }
+.b { padding: 10mm 14mm; display: flex; flex-direction: column; gap: 8mm; flex: 1 1 auto; min-height: 0; }
+.why { background: #fff4ec; border-left: 4mm solid var(--orange); border-radius: 0 6mm 6mm 0; padding: 6mm 10mm; font-size: 27pt; }
+.why b { display: block; font-size: 29pt; margin-bottom: 1mm; }
+.lead { font-size: 33pt; font-weight: 500; }
+.sub { font-size: 24pt; color: var(--muted); text-align: center; line-height: 1.2; }
+.caption { font-size: 24pt; color: var(--muted); }
+
+/* diagrams */
+.diag { display: grid; align-items: center; gap: 5mm; }
+.diag img { display: block; width: auto; max-width: 100%; margin: 0 auto; }
+.d1 { grid-template-columns: 1fr auto 1.6fr; }
+.d1 img { max-height: 115mm; }
+.arrow { display: flex; flex-direction: column; align-items: center; gap: 1mm; font-size: 24pt; font-weight: 600; color: var(--navy); text-align: center; line-height: 1.15; }
+.arrow .big { font-size: 60pt; line-height: 1; }
+.nn { width: 54mm; height: auto; display: block; }
+.arrow .tag { font-weight: 700; font-size: 26pt; }
+.scheme { grid-template-columns: 0.85fr auto 1.5fr; row-gap: 2mm; }
+.scheme img { max-height: 118mm; }
+.scheme .link { grid-column: 1 / -1; text-align: center; font-size: 25pt; font-weight: 600; color: var(--navy); }
+.d2 { grid-template-columns: 1fr 1fr; column-gap: 8mm; }
+.d2 img { max-height: 128mm; }
+.d2 .ex { display: grid; grid-template-columns: 0.62fr 1fr; align-items: center; gap: 3mm; border-radius: 6mm; padding: 3mm; }
+.d2 .ex.good { background: #eaf2fc; } .d2 .ex.bad { background: #fff1e8; }
+.figure img { width: 100%; display: block; }
+.result { font-size: 40pt; font-weight: 700; line-height: 1.15; text-align: center; padding: 7mm 12mm; border-radius: 8mm;
+          background: #fff4ec; border: 2mm solid var(--orange); }
+
+/* method pipeline */
+.pipe { display: flex; align-items: stretch; gap: 5mm; }
+.pipe .step { flex: 1; background: var(--pale); border: 1.2mm solid var(--navy); border-radius: 6mm; padding: 5mm 8mm; font-size: 25pt; line-height: 1.25; }
+.pipe .step b { display: block; font-size: 29pt; margin-bottom: 1.5mm; }
+.pipe .step b .n { color: var(--blue); font-weight: 800; }
+.pipe .a { align-self: center; font-size: 46pt; color: var(--navy); }
+
+/* footer */
+footer { background: var(--navy); color: #fff; border-radius: 10mm; padding: 7mm 22mm; font-size: 24pt; line-height: 1.3; display: flex; gap: 20mm; align-items: baseline; }
+footer .refs { display: grid; grid-template-columns: 1.6fr 1fr 1fr 1fr; column-gap: 16mm; flex: 1; }
+footer b { font-size: 26pt; white-space: nowrap; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1><span class="blue">Caught in the act:</span><br>MS3 shows when mass spectrum predictors guess</h1>
+    <p class="byline"><b>Islam Aldaraghmeh</b>, MBZUAI &nbsp;·&nbsp; Supervisor: Prof. Martin Takáč &nbsp;·&nbsp; DR2990 Directed Engineering Research</p>
+  </div>
+  <img src="img/mbzuai_logo.svg" alt="Mohamed bin Zayed University of Artificial Intelligence">
+</header>
+
+
+<main>
+  <section class="col">
+    <div class="card grow">
+      <div class="h"><span class="n">1</span> The problem</div>
+      <div class="b">
+        <div class="why"><b>Why mass spectrometry?</b>It is how chemists identify unknown molecules: a molecule is broken into charged fragments and each fragment is weighed. The pattern of weights (the spectrum) is the molecule's fingerprint, used in drug discovery, metabolomics and forensics. Predicting that spectrum from a structure lets computers identify compounds no library has seen.</div>
+        <div class="diag d1">
+          <div><img src="img/mol.svg" alt="the example molecule"><p class="sub">a molecule</p></div>
+          <div class="arrow"><svg class="nn" viewBox="0 0 124 100" aria-label="neural network"><g stroke="#1f3d4f" stroke-width="1.6" opacity="0.55"><line x1="16" y1="20" x2="62" y2="12"/><line x1="16" y1="20" x2="62" y2="37"/><line x1="16" y1="20" x2="62" y2="63"/><line x1="16" y1="20" x2="62" y2="88"/><line x1="16" y1="50" x2="62" y2="12"/><line x1="16" y1="50" x2="62" y2="37"/><line x1="16" y1="50" x2="62" y2="63"/><line x1="16" y1="50" x2="62" y2="88"/><line x1="16" y1="80" x2="62" y2="12"/><line x1="16" y1="80" x2="62" y2="37"/><line x1="16" y1="80" x2="62" y2="63"/><line x1="16" y1="80" x2="62" y2="88"/><line x1="62" y1="12" x2="108" y2="35"/><line x1="62" y1="12" x2="108" y2="65"/><line x1="62" y1="37" x2="108" y2="35"/><line x1="62" y1="37" x2="108" y2="65"/><line x1="62" y1="63" x2="108" y2="35"/><line x1="62" y1="63" x2="108" y2="65"/><line x1="62" y1="88" x2="108" y2="35"/><line x1="62" y1="88" x2="108" y2="65"/></g><g fill="#1f3d4f"><circle cx="16" cy="20" r="7"/><circle cx="16" cy="50" r="7"/><circle cx="16" cy="80" r="7"/><circle cx="62" cy="12" r="7"/><circle cx="62" cy="37" r="7"/><circle cx="62" cy="63" r="7"/><circle cx="62" cy="88" r="7"/><circle cx="108" cy="35" r="7"/><circle cx="108" cy="65" r="7"/></g></svg><span class="tag">GLACIER</span><span class="big">→</span></div>
+          <div><img src="img/ms2.svg" alt="GLACIER's predicted MS2 spectrum with two peaks marked"><p class="sub">its predicted spectrum,<br>a fragment named per peak</p></div>
+        </div>
+        <p>GLACIER [1] is a neural network that predicts a molecule's MS2 spectrum and, for every peak, names the fragment that produced it. When the prediction is wrong, nothing tells us <em>which</em> peaks to distrust.</p>
+        <p class="lead"><span class="blue">Objective:</span> use MS3 data to flag the peaks where GLACIER's prediction fails.</p>
+      </div>
+    </div>
+    <div class="card">
+      <div class="h"><span class="n">2</span> Data</div>
+      <div class="b">
+        <ul>
+          <li>MSnLib [2]: <b>1,881 molecules</b>, 2,020 MS2 spectra, <b>7,739 peaks</b> with an MS3 scan.</li>
+          <li>None were used to train GLACIER or our scorer (InChIKey check against MassSpecGym [3]).</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="col">
+    <div class="card grow">
+      <div class="h"><span class="n">3</span> The idea: let MS3 check the explanation</div>
+      <div class="b">
+        <div class="diag scheme">
+          <div><img src="img/mol.svg" alt="the whole molecule"><p class="sub">whole molecule</p></div>
+          <div class="arrow"><span class="big">→</span>break it</div>
+          <div><img src="img/ms2_measured.svg" alt="the molecule's measured MS2 spectrum, with its largest peak at m/z 135.1 marked"></div>
+          <p class="link">↓ pick one peak (m/z 135.1) and isolate its ion ↓</p>
+          <div><img src="img/frag_ion.svg" alt="the ion behind m/z 135.1, highlighted on the molecule"><p class="sub">that ion</p></div>
+          <div class="arrow"><span class="big">→</span>break it<br>again</div>
+          <div><img src="img/ms3_measured.svg" alt="the measured MS3 spectrum of the m/z 135.1 ion"></div>
+        </div>
+        <p><b>MS3 is the same experiment one level down.</b> Its spectrum is a direct test of <em>what the ion at that peak was</em>, so it can check the fragment GLACIER named.</p>
+        <div class="diag d2">
+          <div class="ex good"><div><img src="img/frag_good.svg" alt="GLACIER's fragment for the m/z 178 peak"><p class="sub">GLACIER's fragment<br>for m/z 178.1</p></div><img src="img/ms3_good.svg" alt="measured vs expected MS3 for m/z 178, alignment 0.99"></div>
+          <div class="ex bad"><div><img src="img/frag_bad.svg" alt="GLACIER's fragment for the m/z 135 peak"><p class="sub">GLACIER's fragment<br>for m/z 135.1</p></div><img src="img/ms3_bad.svg" alt="measured vs expected MS3 for m/z 135, alignment 0.37"></div>
+        </div>
+        <p>If GLACIER named the right fragment, its pieces reproduce the measured MS3 (<span class="blue"><b>left</b></span>). If they don't (<span class="orange"><b>right</b></span>), the explanation is wrong. <b>Alignment</b> = how well they match. We ask: is the intensity prediction wrong too?</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="col">
+    <div class="card">
+      <div class="h hot"><span class="n">4</span> Result</div>
+      <div class="b">
+        <div class="figure"><img src="img/figure.svg" alt="GLACIER's error and failure rate by MS3-alignment quartile"></div>
+        <p class="caption">Peaks grouped by how well GLACIER's fragment matches the measured MS3: the <span class="orange"><b>worst</b></span> quarter has the largest errors, the <span class="blue"><b>best</b></span> the smallest.</p>
+        <div class="result">Worse MS3 alignment → larger GLACIER error<br><span class="orange">Pearson r = −0.14</span>, p ≈ 0, 7,739 peaks</div>
+      </div>
+    </div>
+    <div class="card grow">
+      <div class="h"><span class="n">5</span> Takeaways</div>
+      <div class="b">
+        <ul>
+          <li>Where MS3 disagrees with GLACIER's fragment, its intensity prediction is worse: <b>34 % more error</b> in the worst-aligned quarter than in the best, and <b>38 % vs 23 %</b> of spectra wrong.</li>
+          <li>The signal survives controls for molecule size, peak count and energy, and holds with a model-free score.</li>
+          <li>Modest effect (|r| ≈ 0.14): a flag, not a detector. Works only where MS3 was measured.</li>
+          <li><b>Next:</b> use MS3 consistency as a training signal for predictors.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="card">
+  <div class="h"><span class="n">6</span> Method: how the alignment score is computed</div>
+  <div class="b">
+    <div class="pipe">
+      <div class="step"><b><span class="n">1</span> GLACIER predicts</b>the MS2 spectrum and names a fragment for each peak.</div><div class="a">→</div>
+      <div class="step"><b><span class="n">2</span> MAGMa [4] enumerates</b>the sub-fragments of that fragment that could explain each MS3 peak.</div><div class="a">→</div>
+      <div class="step"><b><span class="n">3</span> A GNN weights them</b>(trained on separate molecules) → the expected MS3 spectrum.</div><div class="a">→</div>
+      <div class="step"><b><span class="n">4</span> Alignment score</b>= cosine(expected MS3, measured MS3): 0 = no match, 1 = perfect.</div><div class="a">→</div>
+      <div class="step"><b><span class="n">5</span> Compare</b>alignment with GLACIER's error, controlling for molecule difficulty.</div>
+    </div>
+  </div>
+</div>
+
+<footer>
+  <b>References</b>
+  <div class="refs">
+    <div>[1] Wang, Wang &amp; Coley. GLACIER: Rethinking Mass Spectrum Prediction as an Object Detection Problem. 2026.</div>
+    <div>[2] Brungs et al. MSnLib. 2025.</div>
+    <div>[3] Bushuiev et al. MassSpecGym. NeurIPS 2024.</div>
+    <div>[4] Ridder et al. MAGMa. 2014.</div>
+  </div>
+</footer>
+
+</body>
+</html>

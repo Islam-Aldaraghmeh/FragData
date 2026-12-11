@@ -1,0 +1,6 @@
+{
+  "files": ["data/msnlib/20241003_enamdisc_pos_msn.json"],
+  "adducts": ["[M+H]+", "[M]+"],
+  "fractions": {"train": 0.8, "val": 0.1, "test": 0.1},
+  "seed": 0
+}

@@ -36,7 +36,7 @@ main { display: grid; grid-template-columns: 1.45fr 1fr; gap: 16mm; min-height: 
 .flow .step { flex: 1; text-align: center; background: var(--pale); border: 1.5mm solid var(--navy); border-radius: 6mm; padding: 5mm 4mm; font-size: 27pt; line-height: 1.2; }
 .flow .step b { display: block; font-size: 31pt; }
 .flow .a { font-size: 48pt; color: var(--navy); }
-.left.card { padding: 16mm 20mm; display: flex; flex-direction: column; gap: 10mm; min-height: 0; overflow: hidden; }
+.left.card { padding: 14mm 20mm; display: flex; flex-direction: column; gap: 7mm; min-height: 0; overflow: hidden; }
 .grow { flex: 1 1 auto; min-height: 0; }
 
 /* section headings: numbered pill, like a chapter marker */
@@ -62,8 +62,11 @@ li { margin: 0 0 4mm; }
 .diag { display: grid; align-items: center; gap: 8mm; }
 .diag img, .diag object { width: 100%; height: auto; display: block; }
 .d1 { grid-template-columns: 1.05fr auto 1.9fr; }
-.d1 img { width: auto; max-width: 100%; max-height: 135mm; margin: 0 auto; }
-.d2 img { max-height: 170mm; width: auto; max-width: 100%; margin: 0 auto; }
+.d1 img { width: auto; max-width: 100%; max-height: 100mm; margin: 0 auto; }
+.d2 img { max-height: 118mm; width: auto; max-width: 100%; margin: 0 auto; }
+.d3 { grid-template-columns: 1.3fr auto 0.75fr auto 1.3fr; }
+.d3 img { width: auto; max-width: 100%; max-height: 110mm; margin: 0 auto; }
+.d3 .arrow { font-size: 24pt; font-weight: 500; }
 .d2 { grid-template-columns: 1fr 1fr; column-gap: 14mm; }
 .d2 .ex { display: grid; grid-template-columns: 0.65fr 1fr; align-items: center; gap: 4mm; border-radius: 8mm; padding: 4mm; }
 .d2 .ex.good { background: #eaf2fc; }
@@ -110,16 +113,23 @@ footer b { font-size: 28pt; display: block; margin-bottom: 3mm; }
       <p class="lead"><span class="num">Objective:</span> test whether MS3 alignment of a predictor's fragments flags where its MS2 prediction fails.</p>
 
       <div class="pill"><span class="n">2</span> The idea: let MS3 check the explanation</div>
+      <div class="diag d3" style="flex: none;">
+        <div><img src="img/ms2_measured.svg" alt="the molecule's measured MS2 spectrum, with its largest peak at m/z 135.1 marked"></div>
+        <div class="arrow"><span class="big">→</span>isolate<br>m/z 135.1</div>
+        <div><img src="img/frag_ion.svg" alt="the ion behind m/z 135.1, highlighted on the molecule"><p class="sub">this ion is now<br>the "molecule"</p></div>
+        <div class="arrow"><span class="big">→</span>break it<br>again</div>
+        <div><img src="img/ms3_measured.svg" alt="the measured MS3 spectrum of the m/z 135.1 ion"></div>
+      </div>
+      <p><b>MS3 is the same problem one level down.</b> Pick a peak of the MS2 spectrum, isolate its ion and break it again: the result is a spectrum of that fragment's fragments. So an MS3 scan is a direct test of <em>what the ion at that peak was</em>.</p>
       <div class="diag d2" style="flex: none;">
         <div class="ex good"><div><img src="img/frag_good.svg" alt="GLACIER's fragment for the m/z 178 peak"><p class="sub">GLACIER's fragment<br>for m/z 178.1</p></div><img src="img/ms3_good.svg" alt="measured vs expected MS3 for m/z 178, alignment 0.99"></div>
         <div class="ex bad"><div><img src="img/frag_bad.svg" alt="GLACIER's fragment for the m/z 135 peak"><p class="sub">GLACIER's fragment<br>for m/z 135.1</p></div><img src="img/ms3_bad.svg" alt="measured vs expected MS3 for m/z 135, alignment 0.37"></div>
       </div>
-      <p>MS3 breaks a peak's ion a second time. If GLACIER named the right fragment, the pieces of that fragment should reproduce the measured MS3 (left, m/z 178). If they don't (right, m/z 135), GLACIER's explanation is wrong. We ask: is its intensity prediction wrong too?</p>
-      <p class="lead"><span class="num">MS3 alignment score</span> = cosine between the MS3 that GLACIER's fragment would give and the measured MS3 (0 = no match, 1 = perfect).</p>
+      <p>If GLACIER named the right fragment, its pieces should reproduce the measured MS3 (left). If they don't (right), GLACIER's explanation is wrong. <b>Alignment</b> = how well they match. We ask: is its intensity prediction wrong too?</p>
 
       <div class="pill hot"><span class="n">3</span> Result</div>
       <div class="figure grow"><img src="img/figure.svg" alt="GLACIER's error and failure rate by MS3-alignment quartile"></div>
-      <p class="caption">Peaks are grouped by how well GLACIER's fragment matches the measured MS3. The worst-matching quarter has the largest GLACIER errors, and spectra built from such peaks fail most often.</p>
+      <p class="caption">Peaks grouped by how well GLACIER's fragment matches the measured MS3: the worst quarter has the largest errors.</p>
       <div class="result">Worse MS3 alignment → larger GLACIER error<br><span>Pearson r = −0.14</span>, p &lt; 10<sup>−30</sup>, 7,739 peaks</div>
     </div>
   </section>
@@ -144,9 +154,9 @@ footer b { font-size: 28pt; display: block; margin-bottom: 3mm; }
       <div class="pill"><span class="n">5</span> Method</div>
       <ol style="margin:0; padding-left:14mm;">
         <li>GLACIER predicts the MS2 spectrum and the fragment behind each peak.</li>
-        <li>MAGMa [4] lists sub-fragments that could explain each MS3 peak; keep those nested in GLACIER's fragment.</li>
-        <li>A GNN trained on separate molecules weights them → expected MS3.</li>
-        <li>Alignment = cosine(expected MS3, measured MS3).</li>
+        <li>MAGMa [4] lists the sub-fragments that could explain each MS3 peak; my GNN (trained on other molecules) predicts their abundances.</li>
+        <li>Keep only the sub-fragments nested in GLACIER's fragment, sum per MS3 peak → the MS3 that fragment would give.</li>
+        <li><b>Alignment score</b> = cosine(expected MS3, measured MS3): 0 = no match, 1 = perfect.</li>
         <li>Compare alignment with GLACIER's error, controlling for molecule difficulty.</li>
       </ol>
     </div>

@@ -1,4 +1,10 @@
 {
+"config": {
+"files": [
+"data/msnlib/20241003_enamdisc_pos_msn.json"
+],
+"made_by": "the earlier intensity pipeline (molecules with a cached MAGMa example); scripts/make_split.py writes a new one"
+},
 "train": [
 "AAAUHBGRTHINSW",
 "AAIHLBNRYGCFEP",

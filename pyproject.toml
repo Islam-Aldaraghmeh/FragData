@@ -5,19 +5,20 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "magma-research"
 version = "0.1.0"
-description = "MSnLib spectra and their MAGMa candidate fragments"
+description = "MSnLib spectra, their MAGMa candidate fragments, and an intensity model over them"
 readme = "README.md"
 requires-python = ">=3.10"
 # Lower bounds are the versions the results were produced with (exact pins: requirements-lock.txt).
 dependencies = [
     "numpy>=2.2",
+    "torch>=2.6",
     "rdkit>=2025.3",
     "matplotlib>=3.10",
     "platformdirs>=4",   # used by the vendored MAGMa engine
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=9", "ipykernel>=6"]
+dev = ["pytest>=9", "ipykernel>=6", "pandas>=2.3"]   # pandas: notebooks only
 
 [tool.setuptools.packages.find]
 where = ["src"]

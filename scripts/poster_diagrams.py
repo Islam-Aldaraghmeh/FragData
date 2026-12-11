@@ -115,6 +115,29 @@ def main():
         ax.xaxis.set_major_locator(plt.MaxNLocator(4))
         fig.savefig(OUT / f"{name}.svg", bbox_inches="tight")
 
+    # 4. recursion row: measured MS2 (big peak marked) -> that ion (MAGMa's one-cut candidate) -> its measured MS3
+    big = max(s.peaks, key=lambda pk: pk.intensity if pk.children else 0)
+    ion = min(big.candidates, key=lambda c: (c.n_cuts, c.bond_score))
+    draw_mol(mol, ion.atoms, OUT / "frag_ion.svg", size=(360, 260), color=(0.12, 0.24, 0.31))
+    ms3 = max(big.children, key=len)
+    for name, spec, mark, title in (("ms2_measured", s, big.mz, f"MS2 of the molecule ({s.collision_energy:.0f} eV)"),
+                                    ("ms3_measured", ms3, None, f"MS3 of the m/z {big.mz:.1f} ion ({ms3.collision_energy:.0f} eV)")):
+        fig, ax = plt.subplots(figsize=(7.5, 4.2))
+        h = spec.intensity / spec.intensity.max()
+        ax.vlines(spec.mz, 0, h, color="#9fb3c0" if mark else INK, linewidth=3)
+        if mark:
+            k = int(np.argmin(np.abs(spec.mz - mark)))
+            ax.vlines(spec.mz[k], 0, h[k], color=INK, linewidth=7)
+            ax.annotate(f"m/z {mark:.1f}", (spec.mz[k], h[k]), xytext=(0, 8), textcoords="offset points", ha="center", color=INK, fontweight="bold", fontsize=26)
+        ax.set_ylim(0, 1.3)
+        spectrum_axes(ax)
+        ax.set_xlabel("m/z", color=MUTED)
+        ax.set_ylabel("measured\nintensity", color=MUTED)
+        ax.set_title(title, loc="left", color=INK, fontweight="bold", fontsize=26, pad=12)
+        ax.xaxis.set_major_locator(plt.MaxNLocator(5))
+        fig.savefig(OUT / f"{name}.svg", bbox_inches="tight")
+    print("recursion peak", big.mz, ion.formula, ion.smiles, "cuts", ion.n_cuts, "| MS3", ms3.collision_energy, len(ms3), "peaks")
+
     (OUT / "example.json").write_text(json.dumps(dict(usi=USI, smiles=s.magma_smiles, name=s.name, ce=s.collision_energy,
                                                       good=dict(mz=s.peaks[good].mz, align=keep[good][2]),
                                                       bad=dict(mz=s.peaks[bad].mz, align=keep[bad][2])), indent=1))

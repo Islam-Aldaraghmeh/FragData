@@ -9,8 +9,8 @@ import numpy as np
 
 from .spectrum import Spectrum
 
-MSNLIB_PATH = Path(__file__).resolve().parents[3] / "data" / "msnlib" / "20241003_enamdisc_pos_msn.json"
-SPLIT_PATH = Path(__file__).with_name("split.json")   # {"train" | "val" | "test": [molecule id, ...]}
+REPO_ROOT = Path(__file__).resolve().parents[3]
+SPLIT_PATH = Path(__file__).with_name("split.json")   # {"config": {"files": [...], ...}, "train": [molecule id, ...], ...}
 
 LEVELS = (2, 3)  # shortcut: MS4+ scans are not loaded, add them here when an experiment needs them
 
@@ -24,21 +24,23 @@ class Dataset:
         d[0], len(d), for s in d: ...
 
     The split is by molecule: every scan of a molecule (each collision energy, its MS3 scans) is
-    in the same split. ``split.json`` lists the molecule ids of each part; it is the split the
-    models in results/runs were trained on. Molecules not in it are in no split.
+    in the same split. ``split.json`` lists the molecule ids of each part and the MSnLib files
+    they come from; ``scripts/make_split.py`` writes it from a config. Molecules not in it are
+    in no split.
     """
 
-    def __init__(self, split: str = "train", ms_level: int = 2, n_molecules: int | None = None,
-                 seed: int = 0, path=MSNLIB_PATH):
+    def __init__(self, split: str = "train", ms_level: int = 2, n_molecules: int | None = None, seed: int = 0):
         if ms_level not in LEVELS:
             raise ValueError(f"ms_level must be one of {LEVELS}")
-        self.split = split                 # "train" | "val" | "test"
+        self.split = split                 # a part of split.json: "train" | "val" | "test" by default
         self.ms_level = ms_level           # which spectra d[i] returns; the other levels are still loaded and linked
-        molecules = sorted(json.loads(SPLIT_PATH.read_text())[split])
+        split_file = json.loads(SPLIT_PATH.read_text())
+        self.files = split_file["config"]["files"]   # MSnLib files, relative to the repository
+        molecules = sorted(split_file[split])
         if n_molecules:  # one fixed shuffled order per seed: the first 100 are always inside the first 200
             molecules = [molecules[i] for i in np.random.default_rng(seed).permutation(len(molecules))][:n_molecules]
         self.molecules = molecules
-        all_spectra = [Spectrum(record) for record in self._read_records(path)]
+        all_spectra = [Spectrum(record) for record in self._read_records()]
         self._link(all_spectra)
         self._by_molecule = defaultdict(list)
         for spectrum in all_spectra:
@@ -62,19 +64,20 @@ class Dataset:
         """Every scan of one molecule, all loaded levels."""
         return self._by_molecule[molecule_id]
 
-    def _read_records(self, path) -> list:
-        """The raw SINGLE_BEST_SCAN MS2/MS3 records of this dataset's molecules.
+    def _read_records(self) -> list:
+        """The raw SINGLE_BEST_SCAN MS2/MS3 records of this dataset's molecules, from every file.
 
         A scan repeated in the file keeps its last record, as the MSn linking does.
         """
         wanted = set(self.molecules)
         records = {}
-        with Path(path).open(encoding="utf-8") as handle:
-            for line in handle:
-                record = json.loads(line)
-                if (record.get("merge_type") == "SINGLE_BEST_SCAN" and record.get("ms_level") in LEVELS
-                        and (record.get("inchikey") or "")[:14] in wanted):
-                    records[(record["usi"][0], record["smiles"])] = record
+        for file in self.files:
+            with (REPO_ROOT / file).open(encoding="utf-8") as handle:
+                for line in handle:
+                    record = json.loads(line)
+                    if (record.get("merge_type") == "SINGLE_BEST_SCAN" and record.get("ms_level") in LEVELS
+                            and (record.get("inchikey") or "")[:14] in wanted):
+                        records[(record["usi"][0], record["smiles"])] = record
         return list(records.values())
 
     @staticmethod

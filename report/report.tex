@@ -1,0 +1,73 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=25mm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+\setlist{nosep, leftmargin=*}
+\setlength{\parskip}{4pt}
+\setlength{\parindent}{0pt}
+
+\title{\vspace{-12mm}Can MS3 data tell us where a mass spectrum predictor fails?}
+\author{Islam Aldaraghmeh, MBZUAI\\[2pt]
+\small DR2990 Directed Engineering Research \quad--\quad Supervisor: Prof.\ Martin Tak\'a\v{c}}
+\date{\small December 2026}
+
+\begin{document}
+\maketitle
+\vspace{-8mm}
+
+\section*{Question}
+Predictors like GLACIER~\cite{glacier} turn a molecule into a predicted MS2 spectrum and, for every peak, name the fragment that produced it. When the prediction is wrong, nothing tells us \emph{which} peaks to distrust.
+
+MS3 is the same problem one level down: pick a peak of the MS2 spectrum, isolate its ion and break it again. The result is a spectrum of that fragment's fragments, so an MS3 scan is a direct test of what the ion at that peak was.
+
+\textbf{Objective.} Test whether the agreement between a predictor's fragment and the measured MS3 flags the peaks where the predictor's intensity is wrong.
+
+\section*{What I did}
+\textbf{Data.} MSnLib~\cite{msnlib}: each molecule is measured as an MS2 scan (15--60\,eV) and MS3 scans of its top peaks (20/40/60\,eV). I used 1{,}881 molecules, 2{,}020 MS2 spectra and 7{,}739 peaks that have an MS3 scan. None of these molecules were used to train GLACIER or my own model (checked by InChIKey against MassSpecGym~\cite{msg}).
+
+\textbf{Method.}
+\begin{enumerate}
+  \item GLACIER predicts the MS2 spectrum and the fragment (atom set) behind each peak.
+  \item For every peak that has an MS3 scan, MAGMa~\cite{magma} lists the sub-fragments of the molecule that could explain each MS3 peak.
+  \item My GNN (trained earlier on a disjoint set of molecules) predicts that MS3 spectrum: it scores every sub-fragment, and the softmax over the scores is each sub-fragment's predicted abundance at the MS3 collision energy.
+  \item An algorithm turns this into the MS3 that GLACIER's fragment \emph{would} produce: keep only the sub-fragments nested inside GLACIER's fragment, sum their predicted abundances per MS3 peak, drop the isolated ion, renormalise.
+  \item \textbf{Alignment score} $=$ cosine(expected MS3, measured MS3): 0 = no match, 1 = perfect.
+  \item GLACIER's error at the peak $=$ $|\log$ predicted share $- \log$ measured share$|$. I correlate it with the alignment score, controlling for molecule size, number of peaks, collision energy and how hard the molecule is for my own model.
+\end{enumerate}
+
+\section*{What I found}
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.92\textwidth]{figure.pdf}
+  \caption{\emph{Left:} peaks grouped by alignment; the worst-matching quarter has the largest GLACIER errors. \emph{Right:} spectra whose MS3-checked peaks align poorly are the ones GLACIER gets wrong. Whiskers: 95\,\% bootstrap intervals.}
+\end{figure}
+
+\begin{itemize}
+  \item Where GLACIER's fragment disagrees with the MS3 data, its intensity prediction is worse: Pearson $r = -0.14$, 95\,\% CI $[-0.17, -0.12]$ (bootstrap over molecules), $p < 10^{-30}$, 7{,}739 peaks.
+  \item Peaks in the worst-aligned quarter have \textbf{34\,\% more error} than those in the best-aligned quarter (1.91 vs 1.43).
+  \item Spectra built from poorly aligned peaks fail (cosine $< 0.5$) more often: \textbf{38\,\% vs 23\,\%}.
+  \item The signal survives the controls above and holds with a model-free version of the score (equal abundance for every nested sub-fragment instead of the GNN's prediction), so it is not an artefact of my own model.
+\end{itemize}
+
+\section*{What it means}
+When GLACIER explains a peak with a fragment that the MS3 data does not support, its intensity for that peak is usually wrong too. MS3 can therefore flag where a fragment-based predictor fails, without retraining anything.
+
+\textbf{Limits.} The effect is modest ($|r| \approx 0.14$): a flag, not a detector. It only works at peaks for which an MS3 scan was measured, i.e.\ the top few peaks of each spectrum.
+
+\textbf{Next.} Use MS3 consistency as a training signal or a filter on fragment hypotheses in predictors like GLACIER.
+
+\section*{Reproduce}
+Repository \texttt{MAGMA\_Research}, folder \texttt{scripts/}. Run \texttt{glacier\_ms3\_alignment.py} (GLACIER + alignment, about 10\,min), then \texttt{glacier\_stats.py} (statistics) and \texttt{glacier\_figure.py} (the figure). The poster is in \texttt{Poster/}.
+
+\begin{thebibliography}{9}\small
+  \bibitem{glacier} R.-X.\ Wang, R.\ Wang, C.\ W.\ Coley. GLACIER: Rethinking Mass Spectrum Prediction as an Object Detection Problem. arXiv:2606.29161, 2026.
+  \bibitem{msnlib} C.\ Brungs et al. MSnLib: efficient generation of open multi-stage fragmentation mass spectral libraries. 2025.
+  \bibitem{msg} R.\ Bushuiev et al. MassSpecGym: A benchmark for the discovery and identification of molecules. NeurIPS, 2024.
+  \bibitem{magma} L.\ Ridder et al. Automatic compound annotation from mass spectrometry data using MAGMa. Mass Spectrometry, 2014.
+\end{thebibliography}
+
+\end{document}
